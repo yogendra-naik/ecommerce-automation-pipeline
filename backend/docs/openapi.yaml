@@ -1,0 +1,209 @@
+openapi: 3.0.3
+info:
+  title: CloudCart REST API
+  version: 1.0.0
+  description: Production-minded e-commerce REST API backend for CloudCart (CloudDeploy).
+servers:
+  - url: http://localhost:9000
+    description: Local development server
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+  /api/auth/register:
+    post:
+      summary: Register a new customer
+      responses:
+        '201':
+          description: User registered
+        '400':
+          description: Validation error
+        '409':
+          description: Email already exists
+  /api/auth/login:
+    post:
+      summary: Login with email and password
+      responses:
+        '200':
+          description: Authenticated with JWT
+        '401':
+          description: Invalid credentials
+  /api/auth/me:
+    get:
+      summary: Get current user profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user profile
+    put:
+      summary: Update current user profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated user profile
+  /api/categories:
+    get:
+      summary: List all categories
+      responses:
+        '200':
+          description: List of categories
+    post:
+      summary: Create a category (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Category created
+  /api/products:
+    get:
+      summary: List products with pagination, search, filtering, and sorting
+      responses:
+        '200':
+          description: Paginated products
+    post:
+      summary: Create a product (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Product created
+  /api/products/{id}:
+    get:
+      summary: Get product details
+      responses:
+        '200':
+          description: Product details
+    put:
+      summary: Update product (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Product updated
+    delete:
+      summary: Delete product (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Product deleted
+  /api/cart:
+    get:
+      summary: Get customer cart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cart with server-calculated totals
+    delete:
+      summary: Clear customer cart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cart cleared
+  /api/cart/items:
+    post:
+      summary: Add item to cart
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Item added to cart
+  /api/cart/items/{id}:
+    put:
+      summary: Update cart item quantity
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cart item updated
+    delete:
+      summary: Remove item from cart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cart item removed
+  /api/orders:
+    post:
+      summary: Create order from cart (transactional, simulated payment)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Order created
+    get:
+      summary: List current customer's orders
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of orders
+  /api/orders/{id}:
+    get:
+      summary: Get order details (owner or admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Order details
+  /api/orders/{id}/cancel:
+    patch:
+      summary: Cancel order and restore stock
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Order cancelled
+  /api/admin/dashboard:
+    get:
+      summary: Get admin dashboard metrics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Dashboard metrics
+  /api/admin/users:
+    get:
+      summary: List all users (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of users
+  /api/admin/products:
+    get:
+      summary: List all products including inactive (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Paginated admin product list
+  /api/admin/orders:
+    get:
+      summary: List all orders (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of all orders
+  /api/admin/orders/{id}/status:
+    patch:
+      summary: Update order status (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Order status updated
