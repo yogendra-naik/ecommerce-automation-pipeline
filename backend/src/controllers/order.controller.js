@@ -24,7 +24,7 @@ export const listMyOrders = asyncHandler(async (req, res) => {
 
 export const getOrder = asyncHandler(async (req, res) => {
   const order = await getOrderDetails(
-    Number(req.params.id),
+    req.params.id,
     req.user.id,
     req.user.role
   );
@@ -35,7 +35,7 @@ export const getOrder = asyncHandler(async (req, res) => {
 });
 
 export const cancelOrder = asyncHandler(async (req, res) => {
-  const order = await cancelUserOrder(Number(req.params.id), req.user.id);
+  const order = await cancelUserOrder(req.params.id, req.user.id);
   res.status(200).json({
     success: true,
     data: { order },

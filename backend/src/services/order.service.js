@@ -134,64 +134,55 @@ export async function getOrderDetails(orderId, userId, role) {
   if (!order) {
     throw new AppError('Order not found', 404);
   }
-  if (role !== 'admin' && order.user_id !== userId) {
+  if (role !== 'admin' && String(order.user_id) !== String(userId)) {
     throw new AppError('Forbidden: you do not have access to this order', 403);
   }
   return order;
 }
 
 export async function cancelUserOrder(orderId, userId) {
-  const client = await getClient();
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    throw new AppError('Order not found', 404);
+  }
+
+  const session = await mongoose.startSession();
 
   try {
-    await client.query('BEGIN');
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
 
-    const orderRes = await client.query(
-      'SELECT * FROM orders WHERE id = $1 FOR UPDATE',
-      [orderId]
-    );
-    const order = orderRes.rows[0];
+      if (!order) {
+        throw new AppError('Order not found', 404);
+      }
+      if (String(order.user_id) !== String(userId)) {
+        throw new AppError('Forbidden: you cannot cancel this order', 403);
+      }
+      if (!['pending', 'confirmed'].includes(order.order_status)) {
+        throw new AppError(`Cannot cancel order with status '${order.order_status}'`, 400);
+      }
 
-    if (!order) {
-      throw new AppError('Order not found', 404);
-    }
-    if (order.user_id !== userId) {
-      throw new AppError('Forbidden: you cannot cancel this order', 403);
-    }
-    if (!['pending', 'confirmed'].includes(order.order_status)) {
-      throw new AppError(`Cannot cancel order with status '${order.order_status}'`, 400);
-    }
+      const items = await OrderItem.find({ order_id: orderId }).session(session);
 
-    const itemsRes = await client.query(
-      'SELECT product_id, quantity FROM order_items WHERE order_id = $1',
-      [orderId]
-    );
+      for (const item of items) {
+        await Product.updateOne(
+          { _id: item.product_id },
+          { $inc: { stock_quantity: item.quantity } },
+          { session }
+        );
+      }
 
-    for (const item of itemsRes.rows) {
-      await client.query(
-        `UPDATE products
-         SET stock_quantity = stock_quantity + $1, updated_at = NOW()
-         WHERE id = $2`,
-        [item.quantity, item.product_id]
+      const newPaymentStatus = order.payment_status === 'paid' ? 'refunded' : order.payment_status;
+
+      await Order.updateOne(
+        { _id: orderId },
+        { $set: { order_status: 'cancelled', payment_status: newPaymentStatus } },
+        { session }
       );
-    }
+    });
 
-    const newPaymentStatus = order.payment_status === 'paid' ? 'refunded' : order.payment_status;
-
-    await client.query(
-      `UPDATE orders
-       SET order_status = 'cancelled', payment_status = $1, updated_at = NOW()
-       WHERE id = $2`,
-      [newPaymentStatus, orderId]
-    );
-
-    await client.query('COMMIT');
     return findOrderById(orderId);
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
   } finally {
-    client.release();
+    await session.endSession();
   }
 }
 
